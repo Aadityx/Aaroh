@@ -1,22 +1,84 @@
-// MOCK generation only. No AI or LinkedIn publishing is connected.
-const delay = ms => new Promise(r => setTimeout(r, ms))
 
-async function mockGenerate({ report, context, profile }) {
-    await delay(1800)
-    const lines = report.trim().split(/\n+/).filter(Boolean)
-    const body = lines.map(l => (l.length > 160 ? l.slice(0, 160) + '…' : l)).join('\n\n')
-    const tags = profile.hashtags ? '\n\n#Learning #Growth #Community' : ''
-    const em = profile.emoji ? '🚀 ' : ''
-    return `${em}Excited to share a recent experience.\n\n${body}\n\nKey takeaway: showing up and building with others compounds faster than working alone.${context ? `\n\n(${context})` : ''}\n\nWhat has been your biggest learning lately?${tags}`
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+// Common API request handler
+async function request(endpoint, options = {}) {
+    const res = await fetch(`${API_URL}${endpoint}`, {
+        headers: {
+            'Content-Type': 'application/json',
+            ...options.headers,
+        },
+        ...options,
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || data.success === false) {
+        throw new Error(data.message || 'Something went wrong');
+    }
+
+    return data;
 }
 
-// Future wiring: point this at the existing server.
-async function realGenerate(payload) {
-    const res = await fetch(`${import.meta.env.VITE_API_URL}/api/generate`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-    })
-    if (!res.ok) throw new Error('Generation failed')
-    return (await res.json()).text // adjust to your server's response shape
+// AI Post Generation
+export async function generatePost({ report, context, profile }) {
+    const data = await request('/api/ai/generate', {
+        method: 'POST',
+        body: JSON.stringify({
+            topic: report,
+            platform: 'LinkedIn',
+            tone: profile.tone || 'Professional',
+            instructions: [
+                context,
+                `Preferred length: ${profile.length || 'Medium'}`,
+                profile.hashtags ? 'Include hashtags' : 'Do not include hashtags',
+                profile.emoji ? 'Emojis are allowed' : 'Avoid emojis',
+            ].filter(Boolean).join('. '),
+        }),
+    });
+
+    return data.post;
 }
 
-export const generatePost = import.meta.env.VITE_USE_REAL_API === 'true' ? realGenerate : mockGenerate
+// Retrieve all posts
+export async function getPosts() {
+    const data = await request('/api/posts');
+    return data.data;
+}
+
+
+// Create a post
+export async function createPost(post) {
+    return request('/api/posts', {
+        method: 'POST',
+        body: JSON.stringify(post),
+    });
+}
+
+// Update a post
+export async function updatePost(id, post) {
+    return request(`/api/posts/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(post),
+    });
+}
+
+// Save a draft
+export async function saveDraft(id, post) {
+    const data = await request(`/api/posts/${id}/draft`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+            title: post.title,
+            content: post.content,
+        }),
+    });
+
+    return data.data;
+}
+
+// Delete a post
+export async function deletePost(id) {
+    return request(`/api/posts/${id}`, {
+        method: 'DELETE',
+    });
+}

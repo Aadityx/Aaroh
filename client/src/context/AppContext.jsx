@@ -1,25 +1,118 @@
-import { createContext, useCallback, useContext, useEffect, useMemo } from 'react'
-import { useLocalStorage } from '../hooks/useLocalStorage'
 
-const Ctx = createContext(null)
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useState,
+} from 'react';
+
+import { useLocalStorage } from '../hooks/useLocalStorage';
+
+import {
+    getPosts,
+    updatePost as updatePostAPI,
+    deletePost as deletePostAPI,
+} from '../services/api';
+
+const Ctx = createContext(null);
 
 export function AppProvider({ children }) {
-  const [theme, setTheme] = useLocalStorage('aaroh-theme', 'aurora')
-  const [posts, setPosts] = useLocalStorage('aaroh-posts', [])
-  const [profile, setProfile] = useLocalStorage('aaroh-profile', {
-    name: 'Aditya', headline: 'Member, Lumivision', tone: 'Professional', length: 'Medium', hashtags: true, emoji: false,
-  })
+    const [theme, setTheme] = useLocalStorage('aaroh-theme', 'aurora');
 
-  useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+    const [posts, setPosts] = useState([]);
+    const [postsLoading, setPostsLoading] = useState(true);
+    const [postsError, setPostsError] = useState('');
 
-  const addPost = useCallback(p => setPosts(s => [{ id: crypto.randomUUID(), createdAt: Date.now(), ...p }, ...s]), [setPosts])
-  const updatePost = useCallback((id, patch) => setPosts(s => s.map(p => (p.id === id ? { ...p, ...patch } : p))), [setPosts])
-  const removePost = useCallback(id => setPosts(s => s.filter(p => p.id !== id)), [setPosts])
+    const [profile, setProfile] = useLocalStorage('aaroh-profile', {
+        name: 'Aditya',
+        headline: 'Member, Lumivision',
+        tone: 'Professional',
+        length: 'Medium',
+        hashtags: true,
+        emoji: false,
+    });
 
-  const value = useMemo(() => ({ theme, setTheme, posts, addPost, updatePost, removePost, profile, setProfile }),
-    [theme, setTheme, posts, addPost, updatePost, removePost, profile, setProfile])
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+    // Fetch posts from MongoDB
+    const refreshPosts = useCallback(async () => {
+        setPostsLoading(true);
+        setPostsError('');
+
+        try {
+            const data = await getPosts();
+            setPosts(data);
+        } catch (error) {
+            setPostsError(error.message || 'Failed to load posts');
+        } finally {
+            setPostsLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        refreshPosts();
+    }, [refreshPosts]);
+
+    // Update existing MongoDB post
+    const updatePost = useCallback(async (id, patch) => {
+        const updated = await updatePostAPI(id, {
+            title: patch.title,
+            content: patch.content,
+            status: patch.status,
+        });
+
+        setPosts(current =>
+            current.map(post =>
+                post._id === id ? updated : post
+            )
+        );
+
+        return updated;
+    }, []);
+
+    // Delete MongoDB post
+    const removePost = useCallback(async (id) => {
+        await deletePostAPI(id);
+
+        setPosts(current =>
+            current.filter(post => post._id !== id)
+        );
+    }, []);
+
+    useEffect(() => {
+        document.documentElement.dataset.theme = theme;
+    }, [theme]);
+
+    const value = useMemo(() => ({
+        theme,
+        setTheme,
+        posts,
+        postsLoading,
+        postsError,
+        refreshPosts,
+        updatePost,
+        removePost,
+        profile,
+        setProfile,
+    }), [
+        theme,
+        setTheme,
+        posts,
+        postsLoading,
+        postsError,
+        refreshPosts,
+        updatePost,
+        removePost,
+        profile,
+        setProfile,
+    ]);
+
+    return (
+        <Ctx.Provider value={value}>
+            {children}
+        </Ctx.Provider>
+    );
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const useApp = () => useContext(Ctx)
+export const useApp = () => useContext(Ctx);

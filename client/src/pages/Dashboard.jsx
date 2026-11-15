@@ -9,11 +9,21 @@ import { useApp } from '../context/AppContext'
 export default function Dashboard({ onNavigate }) {
     const { posts, profile, postsLoading, postsError } = useApp()
 
-    const [now] = useState(() => Date.now())
+   const [now] = useState(() => new Date())
 
-    const week = posts.filter(
-        p => now - new Date(p.createdAt).getTime() < 6048e5
-    ).length
+const weekStart = new Date(now)
+weekStart.setHours(0, 0, 0, 0)
+weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7))
+
+const weekEnd = new Date(weekStart)
+weekEnd.setDate(weekStart.getDate() + 7)
+
+const week = posts.filter(p => {
+    const createdAt = new Date(p.createdAt).getTime()
+
+    return createdAt >= weekStart.getTime() &&
+        createdAt < weekEnd.getTime()
+}).length
 
     return (
         <motion.div variants={container} initial="hidden" animate="show">

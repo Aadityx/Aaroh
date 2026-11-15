@@ -41,8 +41,8 @@ export async function generatePost({ report, context, profile }) {
 }
 
 // Retrieve all posts
-export async function getPosts() {
-    const data = await request('/api/posts');
+export async function getPosts(signal) {
+    const data = await request('/api/posts', { signal });
     return data.data;
 }
 

@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { Copy, Check, RefreshCw, Save, Globe } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 
-export default function PostPreview({ text, setText, images, loading, onRegenerate, onSave }) {
+export default function PostPreview({ text, setText, images, loading, saving, onRegenerate, onSave }) {
     const { profile } = useApp()
     const [copied, setCopied] = useState(false)
     const copy = async () => {
@@ -31,8 +31,16 @@ export default function PostPreview({ text, setText, images, loading, onRegenera
             <div className="mt-4 flex flex-wrap gap-2 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
                 <motion.button whileTap={{ scale: .95 }} className="btn" onClick={copy} disabled={loading}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy'}</motion.button>
                 <motion.button whileTap={{ scale: .95 }} className="btn" onClick={onRegenerate} disabled={loading}><RefreshCw size={15} />Regenerate</motion.button>
-                <motion.button whileTap={{ scale: .95 }} className="btn" onClick={onSave} disabled={loading}><Save size={15} />Save draft</motion.button>
-            </div>
+<motion.button
+    whileTap={{ scale: .95 }}
+    className="btn"
+    onClick={onSave}
+    disabled={loading || saving}
+>
+    <Save size={15} />
+    {saving ? 'Saving...' : 'Save draft'}
+</motion.button>          
+  </div>
         </div>
     )
 }

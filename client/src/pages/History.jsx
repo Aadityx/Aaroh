@@ -6,6 +6,16 @@ import { container, item } from '../motion'
 import { PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 
+function formatDate(value) {
+    if (!value) return 'Date unavailable'
+
+    const date = new Date(value)
+
+    return Number.isNaN(date.getTime())
+        ? 'Date unavailable'
+        : date.toLocaleString()
+}
+
 export default function History({ initial = 'all' }) {
     const {
         posts,
@@ -27,6 +37,7 @@ export default function History({ initial = 'all' }) {
     const list = posts.filter(p => {
         const matchesFilter = filter === 'all' || p.status === filter
         const searchText = `${p.title || ''} ${p.content || ''}`.toLowerCase()
+
         return matchesFilter && searchText.includes(q.toLowerCase())
     })
 
@@ -41,7 +52,7 @@ export default function History({ initial = 'all' }) {
 
         try {
             await updatePost(editing._id, {
-                title: editing.title,
+                title: editing.title || '',
                 content: editing.content,
                 status: editing.status,
             })
@@ -82,6 +93,7 @@ export default function History({ initial = 'all' }) {
             <motion.div variants={item} className="mb-5 flex flex-wrap gap-3">
                 <div className="relative min-w-56 flex-1">
                     <Search size={16} className="muted absolute left-3 top-3.5" />
+
                     <input
                         className="field !pl-9"
                         placeholder="Search posts"
@@ -135,11 +147,15 @@ export default function History({ initial = 'all' }) {
                                 >
                                     <div className="min-w-0 flex-1">
                                         <p className="muted mb-1 text-xs capitalize">
-                                            {p.status} · {new Date(p.createdAt).toLocaleString()}
+                                            {p.status || 'unknown'} · {formatDate(p.createdAt)}
                                         </p>
 
+                                        <h3 className="mb-2 text-sm font-semibold">
+                                            {p.title?.trim() || 'Untitled post'}
+                                        </h3>
+
                                         <p className="line-clamp-3 whitespace-pre-line text-sm">
-                                            {p.content}
+                                            {p.content || 'No content available.'}
                                         </p>
                                     </div>
 
@@ -149,7 +165,11 @@ export default function History({ initial = 'all' }) {
                                             aria-label="Edit"
                                             onClick={() => {
                                                 setActionError('')
-                                                setEditing({ ...p })
+                                                setEditing({
+                                                    ...p,
+                                                    title: p.title || '',
+                                                    content: p.content || '',
+                                                })
                                             }}
                                         >
                                             <Pencil size={15} />
@@ -196,7 +216,9 @@ export default function History({ initial = 'all' }) {
                             onClick={e => e.stopPropagation()}
                         >
                             <div className="mb-3 flex justify-between">
-                                <h2 className="display font-semibold">Edit post</h2>
+                                <h2 className="display font-semibold">
+                                    Edit post
+                                </h2>
 
                                 <button
                                     aria-label="Close"
@@ -206,6 +228,16 @@ export default function History({ initial = 'all' }) {
                                     <X size={18} />
                                 </button>
                             </div>
+
+                            <input
+                                className="field mb-3"
+                                placeholder="Post title"
+                                value={editing.title}
+                                onChange={e => setEditing({
+                                    ...editing,
+                                    title: e.target.value,
+                                })}
+                            />
 
                             <textarea
                                 className="field"

@@ -1,4 +1,3 @@
-
 import {
     createContext,
     useCallback,
@@ -35,23 +34,43 @@ export function AppProvider({ children }) {
     });
 
     // Fetch posts from MongoDB
-    const refreshPosts = useCallback(async () => {
-        setPostsLoading(true);
-        setPostsError('');
+const refreshPosts = useCallback(async () => {
+    setPostsLoading(true);
+    setPostsError('');
 
-        try {
-            const data = await getPosts();
-            setPosts(data);
-        } catch (error) {
-            setPostsError(error.message || 'Failed to load posts');
-        } finally {
-            setPostsLoading(false);
-        }
-    }, []);
+    try {
+        const data = await getPosts();
+        setPosts(data);
+    } catch (error) {
+        setPostsError(error.message || 'Failed to load posts');
+    } finally {
+        setPostsLoading(false);
+    }
+}, []);
 
-    useEffect(() => {
-        refreshPosts();
-    }, [refreshPosts]);
+useEffect(() => {
+    const controller = new AbortController();
+
+    getPosts(controller.signal)
+        .then(data => {
+            if (!controller.signal.aborted) {
+                setPosts(data);
+                setPostsError('');
+            }
+        })
+        .catch(error => {
+            if (!controller.signal.aborted) {
+                setPostsError(error.message || 'Failed to load posts');
+            }
+        })
+        .finally(() => {
+            if (!controller.signal.aborted) {
+                setPostsLoading(false);
+            }
+        });
+
+    return () => controller.abort();
+}, []);
 
     // Update existing MongoDB post
     const updatePost = useCallback(async (id, patch) => {

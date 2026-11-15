@@ -9,7 +9,7 @@ import { generatePost, saveDraft } from '../services/api'
 import { useApp } from '../context/AppContext'
 
 export default function CreatePost() {
-    const { profile, addPost } = useApp()
+    const { profile } = useApp()
     const [report, setReport] = useState('')
     const [context, setContext] = useState('')
     const [images, setImages] = useState([])
@@ -156,6 +156,7 @@ return (
                                 images={images}
                                 loading={loading}
                                 onRegenerate={run}
+                                saving={saving}
                                 onSave={handleSave}
                             />
 

@@ -1,10 +1,14 @@
-
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Search, Pencil, Trash2, X } from 'lucide-react'
+import { Search, Pencil, Trash2, X, ImagePlus } from 'lucide-react'
 import { container, item } from '../motion'
 import { PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
+import {
+    getPostImages,
+    savePostImages,
+    deletePostImages,
+} from '../services/imageStorage'
 
 function formatDate(value) {
     if (!value) return 'Date unavailable'
@@ -30,7 +34,11 @@ export default function History({ initial = 'all' }) {
     const [editing, setEditing] = useState(null)
     const [saving, setSaving] = useState(false)
     const [deleting, setDeleting] = useState(null)
+    const [editingImages, setEditingImages] = useState([])
+    const [imagesLoading, setImagesLoading] = useState(false)
     const [actionError, setActionError] = useState('')
+
+    const imageInput = useRef(null)
 
     const filters = ['all', 'draft', 'approved', 'published', 'failed']
 
@@ -41,6 +49,74 @@ export default function History({ initial = 'all' }) {
         return matchesFilter && searchText.includes(q.toLowerCase())
     })
 
+    // Load a post and its locally stored images.
+    const handleEdit = async (post) => {
+        setActionError('')
+        setEditingImages([])
+
+        setEditing({
+            ...post,
+            title: post.title || '',
+            content: post.content || '',
+        })
+
+        setImagesLoading(true)
+
+        try {
+            const savedImages = await getPostImages(post._id)
+            setEditingImages(savedImages)
+        } catch (error) {
+            setActionError(error.message || 'Failed to load post images.')
+        } finally {
+            setImagesLoading(false)
+        }
+    }
+
+    // Add new images to the current draft.
+    const handleAddImages = (files) => {
+        const selectedFiles = Array.from(files).filter(file =>
+            file.type.startsWith('image/')
+        )
+
+        const newImages = selectedFiles.map(file => ({
+            id: crypto.randomUUID(),
+            name: file.name,
+            type: file.type,
+            file,
+            url: URL.createObjectURL(file),
+        }))
+
+        setEditingImages(current => [...current, ...newImages])
+        setActionError('')
+    }
+
+    // Remove an image from the current draft.
+    const handleRemoveImage = (id) => {
+        setEditingImages(current => {
+            const image = current.find(item => item.id === id)
+
+            if (image) {
+                URL.revokeObjectURL(image.url)
+            }
+
+            return current.filter(item => item.id !== id)
+        })
+    }
+
+    // Close editor and release temporary image URLs.
+    const closeEditor = () => {
+        if (saving) return
+
+        editingImages.forEach(image => {
+            URL.revokeObjectURL(image.url)
+        })
+
+        setEditingImages([])
+        setEditing(null)
+        setActionError('')
+    }
+
+    // Save edited post and its updated image collection.
     const handleSave = async () => {
         if (!editing?.content?.trim()) {
             setActionError('Post content cannot be empty.')
@@ -57,20 +133,33 @@ export default function History({ initial = 'all' }) {
                 status: editing.status,
             })
 
+            if (editingImages.length > 0) {
+                await savePostImages(editing._id, editingImages)
+            } else {
+                await deletePostImages(editing._id)
+            }
+
+            editingImages.forEach(image => {
+                URL.revokeObjectURL(image.url)
+            })
+
+            setEditingImages([])
             setEditing(null)
         } catch (error) {
-            setActionError(error.message || 'Failed to update post.')
+            setActionError(error.message || 'Failed to save changes.')
         } finally {
             setSaving(false)
         }
     }
 
+    // Delete post and its locally stored images.
     const handleDelete = async (id) => {
         setDeleting(id)
         setActionError('')
 
         try {
             await removePost(id)
+            await deletePostImages(id)
         } catch (error) {
             setActionError(error.message || 'Failed to delete post.')
         } finally {
@@ -117,7 +206,7 @@ export default function History({ initial = 'all' }) {
                 ))}
             </motion.div>
 
-            {actionError && (
+            {actionError && !editing && (
                 <p className="mb-3 text-sm text-red-400" role="alert">
                     {actionError}
                 </p>
@@ -163,14 +252,7 @@ export default function History({ initial = 'all' }) {
                                         <button
                                             className="btn !p-2"
                                             aria-label="Edit"
-                                            onClick={() => {
-                                                setActionError('')
-                                                setEditing({
-                                                    ...p,
-                                                    title: p.title || '',
-                                                    content: p.content || '',
-                                                })
-                                            }}
+                                            onClick={() => handleEdit(p)}
                                         >
                                             <Pencil size={15} />
                                         </button>
@@ -204,12 +286,12 @@ export default function History({ initial = 'all' }) {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        onClick={() => !saving && setEditing(null)}
+                        onClick={closeEditor}
                     >
                         <motion.div
                             role="dialog"
                             aria-modal="true"
-                            className="glass w-full max-w-xl !bg-[var(--bg)] p-5"
+                            className="glass w-full max-w-xl max-h-[90vh] overflow-y-auto !bg-[var(--bg)] p-5"
                             initial={{ scale: .95, y: 20 }}
                             animate={{ scale: 1, y: 0 }}
                             exit={{ scale: .95, opacity: 0 }}
@@ -223,7 +305,7 @@ export default function History({ initial = 'all' }) {
                                 <button
                                     aria-label="Close"
                                     disabled={saving}
-                                    onClick={() => setEditing(null)}
+                                    onClick={closeEditor}
                                 >
                                     <X size={18} />
                                 </button>
@@ -249,15 +331,80 @@ export default function History({ initial = 'all' }) {
                                 })}
                             />
 
+                            <div className="mt-4">
+                                <div className="mb-3 flex items-center justify-between">
+                                    <h3 className="text-sm font-semibold">
+                                        Draft images ({editingImages.length})
+                                    </h3>
+
+                                    <button
+                                        type="button"
+                                        className="btn"
+                                        disabled={saving || imagesLoading}
+                                        onClick={() => imageInput.current?.click()}
+                                    >
+                                        <ImagePlus size={15} />
+                                        Add images
+                                    </button>
+
+                                    <input
+                                        ref={imageInput}
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        hidden
+                                        onChange={e => {
+                                            handleAddImages(e.target.files)
+                                            e.target.value = ''
+                                        }}
+                                    />
+                                </div>
+
+                                {imagesLoading ? (
+                                    <p className="muted text-sm">
+                                        Loading saved images...
+                                    </p>
+                                ) : editingImages.length > 0 ? (
+                                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                                        {editingImages.map(image => (
+                                            <div
+                                                key={image.id}
+                                                className="group relative aspect-square overflow-hidden rounded-xl"
+                                            >
+                                                <img
+                                                    src={image.url}
+                                                    alt={image.name}
+                                                    className="h-full w-full object-cover"
+                                                />
+
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Remove ${image.name}`}
+                                                    disabled={saving}
+                                                    onClick={() => handleRemoveImage(image.id)}
+                                                    className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/75 text-white opacity-100 transition hover:bg-red-600 sm:opacity-0 sm:group-hover:opacity-100"
+                                                >
+                                                    <X size={15} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="muted text-xs">
+                                        No images added. Use Add images to attach photos.
+                                    </p>
+                                )}
+                            </div>
+
                             {actionError && (
-                                <p className="mt-2 text-sm text-red-400" role="alert">
+                                <p className="mt-3 text-sm text-red-400" role="alert">
                                     {actionError}
                                 </p>
                             )}
 
                             <button
-                                className="btn btn-primary mt-3"
-                                disabled={saving}
+                                className="btn btn-primary mt-4"
+                                disabled={saving || imagesLoading}
                                 onClick={handleSave}
                             >
                                 {saving ? 'Saving...' : 'Save changes'}

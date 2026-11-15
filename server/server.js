@@ -3,11 +3,13 @@ const cors = require('cors');
 require('dotenv').config();
 console.log('Mongo URI loaded:', !!process.env.MONGO_URI);
 const connectDB = require('./config/db.js');
+const postRoutes = require("./routes/postRoutes");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use("/api/posts", postRoutes);
 
 app.get('/', (req, res) => {
     res.send('Aaroh Backend is Running!');

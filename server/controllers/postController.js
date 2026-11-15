@@ -66,7 +66,7 @@ const updatePost = async (req, res) => {
     const post = await Post.findByIdAndUpdate(
       req.params.id,
       { title, content, media, status },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
 
     if (!post) {
@@ -104,7 +104,7 @@ const saveDraft = async (req, res) => {
     const post = await Post.findByIdAndUpdate(
       req.params.id,
       { title, content, media, status: "draft" },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
 
     if (!post) {

@@ -55,11 +55,13 @@ export function AppProvider({ children }) {
 
     // Update existing MongoDB post
     const updatePost = useCallback(async (id, patch) => {
-        const updated = await updatePostAPI(id, {
-            title: patch.title,
-            content: patch.content,
-            status: patch.status,
-        });
+        const response = await updatePostAPI(id, {
+    title: patch.title,
+    content: patch.content,
+    status: patch.status,
+});
+
+const updated = response.data;
 
         setPosts(current =>
             current.map(post =>

@@ -9,7 +9,7 @@ import { useState } from 'react'
 export default function Dashboard({ onNavigate }) {
     const { posts, profile } = useApp()
     const [now] = useState(() => Date.now())
-    const week = posts.filter(p => now - p.createdAt < 6048e5).length
+const week = posts.filter(p => now - new Date(p.createdAt).getTime() < 6048e5).length
     return (
         <motion.div variants={container} initial="hidden" animate="show">
             <motion.section variants={item} className="glass relative overflow-hidden p-8 md:p-12">
@@ -30,8 +30,8 @@ export default function Dashboard({ onNavigate }) {
                 <h2 className="display mb-3 text-lg font-semibold">Recent activity</h2>
                 {posts.length === 0 ? <p className="muted glass p-6 text-sm">Nothing yet. Your first post will show up here.</p> :
                     <div className="space-y-2">{posts.slice(0, 4).map(p => (
-                        <div key={p.id} className="glass flex items-center justify-between gap-4 p-4">
-                            <p className="truncate text-sm">{p.text}</p>
+                        <div key={p._id} className="glass flex items-center justify-between gap-4 p-4">
+                            <p className="truncate text-sm">{p.content}</p>
                             <span className="muted shrink-0 text-xs">{p.status} · {new Date(p.createdAt).toLocaleDateString()}</span>
                         </div>))}</div>}
             </motion.section>
